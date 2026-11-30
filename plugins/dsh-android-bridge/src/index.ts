@@ -32,7 +32,7 @@ import {
 } from './screen-scope.js'
 import { negotiateProtocol } from './control-queue.js'
 import { translateAdbLine } from './shell-ops.js'
-import { installCapabilityGate, DEVICE_TOOL_GROUPS, DEVICE_TOOLS, CAPABILITY_TOOL_NAME, shizukuLine } from './capability-gate.js'
+import { installCapabilityGate, DEVICE_TOOL_GROUPS, DEVICE_TOOLS, CAPABILITY_TOOL_NAME, shizukuLine, formatHeartbeatAge, A11Y_STALE_ACTION } from './capability-gate.js'
 import {
   ControlQueue,
   controlTokenFrom,
@@ -1548,9 +1548,9 @@ export function a11yStatusText(source: A11ySource, heartbeatAgeMs: number | null
   if (source === 'heartbeat') return '已开启（可用·来源 heartbeat）'
   if (source === 'disabled') return '未开启（壳侧偏好明确关闭）'
   if (source === 'stale' && heartbeatAgeMs !== null) {
-    return `心跳已过期 ${Math.round(heartbeatAgeMs / 1000)} 秒，服务状态未确认（按不可用处理）`
+    return `心跳已过期 ${formatHeartbeatAge(heartbeatAgeMs)}，服务状态未确认（按不可用处理；${A11Y_STALE_ACTION}）`
   }
-  if (source === 'stale') return '心跳缺失，服务状态未确认（按不可用处理）'
+  if (source === 'stale') return `心跳缺失，服务状态未确认（按不可用处理；${A11Y_STALE_ACTION}）`
   return '状态未知（未读取到无障碍状态，按不可用处理）'
 }
 
@@ -1563,7 +1563,7 @@ function a11yUnavailableText(source: A11ySource): string {
 
 function a11yAlternativeHint(source: A11ySource): string {
   if (source === 'disabled') return '系统设置 → 无障碍 → 开启「Omni 设备控制」'
-  if (source === 'stale') return '无障碍心跳陈旧、服务状态未确认；可直接试一次目标操作，再按结构化结果选择备用通道'
+  if (source === 'stale') return `无障碍心跳陈旧、服务状态未确认；可直接试一次目标操作，再按结构化结果选择备用通道；${A11Y_STALE_ACTION}`
   return '无障碍状态未知；可直接试一次目标操作，再按结构化结果选择备用通道'
 }
 

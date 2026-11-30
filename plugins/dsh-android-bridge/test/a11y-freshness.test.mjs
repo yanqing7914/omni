@@ -181,6 +181,14 @@ test('privilege status text distinguishes disabled, stale, and unknown states', 
   assert.equal(new Set([disabled, stale, staleWithoutAge, unknown]).size, 4)
 })
 
+test('心跳陈旧的状态文案给出重开无障碍的路径，并把几天的年龄换算成天', () => {
+  const days = a11yStatusText('stale', 680_758_000)
+  assert.match(days, /心跳已过期 8 天/)
+  assert.doesNotMatch(days, /680758/)
+  assert.match(days, /系统设置 → 无障碍 → 开启「Omni 设备控制」/)
+  assert.match(a11yStatusText('stale', null), /系统设置 → 无障碍 → 开启「Omni 设备控制」/)
+})
+
 test('轮询诊断面：从未轮询时 ageMs 为 null 且 active=false', () => {
   prefs('<boolean name="a11yEnabled" value="true" />\n')
   const svc = service({ pollAgeMs: () => Number.POSITIVE_INFINITY, stats: staleQueue.stats })
