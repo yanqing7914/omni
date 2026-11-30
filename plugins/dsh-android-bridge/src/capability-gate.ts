@@ -191,6 +191,23 @@ function normalizeChannelFacts(facts: ChannelFacts): ChannelFacts {
   }
 }
 
+/**
+ * 心跳年龄的人话形态。心跳陈旧通常是系统把无障碍服务关掉后一直没人重开，
+ * 年龄会是几天（实测 680758 秒），按秒渲染没人读得懂，也看不出是「刚断」还是「早就没了」。
+ * 不足 1 分钟仍按秒渲染，保持短时抖动场景的既有读法。
+ */
+export function formatHeartbeatAge(ms: number): string {
+  const seconds = Math.max(0, Math.round(ms / 1000))
+  if (seconds < 60) return `${seconds} 秒`
+  if (seconds < 3600) return `${Math.round(seconds / 60)} 分钟`
+  if (seconds < 86_400) return `${Math.round(seconds / 3600)} 小时`
+  return `${Math.round(seconds / 86_400)} 天`
+}
+
+/** 心跳陈旧时给模型的下一步：服务多半被系统关了，只有用户能重开（工具无法自行开启无障碍）。 */
+export const A11Y_STALE_ACTION =
+  '若直接试一次目标操作仍失败，多半是系统已关闭该服务，请让用户到 系统设置 → 无障碍 → 开启「Omni 设备控制」'
+
 function a11yLine(facts: ChannelFacts): string {
   if (facts.a11ySource === 'heartbeat' || (!facts.a11ySource && facts.a11y === true)) {
     return '已开启（语义树 / ref 动作 / 虚拟屏语义树可用）'
@@ -200,9 +217,9 @@ function a11yLine(facts: ChannelFacts): string {
   }
   if (facts.a11ySource === 'stale' || typeof facts.a11yHeartbeatAgeMs === 'number') {
     if (typeof facts.a11yHeartbeatAgeMs !== 'number') {
-      return '心跳缺失，服务状态未确认（按不可用处理；可直接尝试目标操作）'
+      return `心跳缺失，服务状态未确认（按不可用处理；可直接尝试目标操作；${A11Y_STALE_ACTION}）`
     }
-    return `心跳已过期 ${Math.round(facts.a11yHeartbeatAgeMs / 1000)} 秒，服务状态未确认（按不可用处理；可直接尝试目标操作）`
+    return `心跳已过期 ${formatHeartbeatAge(facts.a11yHeartbeatAgeMs)}，服务状态未确认（按不可用处理；可直接尝试目标操作；${A11Y_STALE_ACTION}）`
   }
   return '状态未确认（按不可用处理；可直接尝试目标操作并依据返回结果选择备用通道）'
 }

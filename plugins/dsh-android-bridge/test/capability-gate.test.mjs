@@ -6,6 +6,8 @@ import {
   CAPABILITY_TOOL_NAME,
   DEVICE_TOOLS,
   DEVICE_TOOL_GROUPS,
+  formatHeartbeatAge,
+  A11Y_STALE_ACTION,
 } from '../lib/capability-gate.js'
 
 /**
@@ -172,6 +174,30 @@ test('stale a11y heartbeat is reported as uncertain with its age', async () => {
   const line = one.text.split('\n').find((l) => l.startsWith('- 无障碍通道'))
   assert.match(line, /心跳已过期 45 秒/)
   assert.match(line, /服务状态未确认/)
+  assert.match(line, /直接尝试目标操作/)
+  assert.doesNotMatch(line, /未开启/)
+})
+
+test('心跳年龄按量级换算：真机实测 680758 秒不再渲染成一串秒数', () => {
+  assert.equal(formatHeartbeatAge(45_000), '45 秒')
+  assert.equal(formatHeartbeatAge(59_400), '59 秒')
+  assert.equal(formatHeartbeatAge(60_000), '1 分钟')
+  assert.equal(formatHeartbeatAge(25 * 60_000), '25 分钟')
+  assert.equal(formatHeartbeatAge(3 * 3_600_000), '3 小时')
+  assert.equal(formatHeartbeatAge(680_758_000), '8 天')
+  assert.equal(formatHeartbeatAge(-5), '0 秒')
+})
+
+test('心跳陈旧时通道行带「让用户去开无障碍」的下一步，而不是只说未确认', async () => {
+  const h = harness()
+  installCapabilityGate(h.ctx, () => ({ a11ySource: 'stale', a11yHeartbeatAgeMs: 680_758_000 }), isolatedStore())
+  const one = await h.registered[0].execute({ group: 'all' }, { agent: h.state.agent })
+  const line = one.text.split('\n').find((l) => l.startsWith('- 无障碍通道'))
+  assert.match(line, /心跳已过期 8 天/)
+  assert.doesNotMatch(line, /680758/)
+  assert.ok(line.includes(A11Y_STALE_ACTION))
+  assert.match(A11Y_STALE_ACTION, /系统设置 → 无障碍 → 开启「Omni 设备控制」/)
+  // 仍保留「可直接尝试」：心跳陈旧不等于确认关闭，不能把模型引向放弃。
   assert.match(line, /直接尝试目标操作/)
   assert.doesNotMatch(line, /未开启/)
 })
